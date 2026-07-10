@@ -2,9 +2,10 @@
 
 Read tools are annotated read-only; record_finding mutates DataHub. Connection
 config comes from the environment:
-    DATAHUB_GMS_URL   (default http://localhost:8080)
-    DATAHUB_GMS_TOKEN (optional PAT)
-    MERISTEM_MODEL    (optional local vLLM endpoint for the fine-tuned 7B)
+    DATAHUB_GMS_URL     (default http://localhost:8080)
+    DATAHUB_GMS_TOKEN   (optional PAT)
+    MERISTEM_MODEL      (optional local vLLM endpoint for the fine-tuned 7B)
+    MERISTEM_SQLITE_DBS (optional freshness probe: "instance=path;instance2=path2")
 """
 from __future__ import annotations
 
@@ -13,7 +14,22 @@ import os
 from mcp.server.fastmcp import FastMCP
 
 from agentsmeristem import RootCauseEngine
+from agentsmeristem.probes import SqliteProbe
 from agentsmeristem.types import Finding
+
+
+def _build_probe() -> SqliteProbe | None:
+    """Build a SqliteProbe from MERISTEM_SQLITE_DBS="instance=path;instance2=path2"."""
+    spec = os.environ.get("MERISTEM_SQLITE_DBS", "").strip()
+    if not spec:
+        return None
+    paths: dict[str, str] = {}
+    for pair in spec.split(";"):
+        if "=" in pair:
+            inst, path = pair.split("=", 1)
+            paths[inst.strip()] = path.strip()
+    return SqliteProbe(paths) if paths else None
+
 
 mcp = FastMCP("agentsmeristem")
 
@@ -21,6 +37,7 @@ _engine = RootCauseEngine(
     gms_url=os.environ.get("DATAHUB_GMS_URL", "http://localhost:8080"),
     token=os.environ.get("DATAHUB_GMS_TOKEN"),
     model=os.environ.get("MERISTEM_MODEL"),
+    probe=_build_probe(),
 )
 
 
