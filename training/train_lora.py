@@ -56,7 +56,7 @@ def main() -> None:
     model = AutoModelForCausalLM.from_pretrained(
         args.base,
         quantization_config=quant,
-        torch_dtype=torch.bfloat16,
+        dtype=torch.bfloat16,
         device_map="auto",
     )
 
@@ -89,7 +89,7 @@ def main() -> None:
         eval_strategy="epoch",
         save_strategy="epoch",
         bf16=True,
-        max_seq_length=args.max_len,
+        max_length=args.max_len,
         packing=False,
         report_to="none",
     )
