@@ -14,30 +14,30 @@ import os
 from mcp.server.fastmcp import FastMCP
 
 from agentsmeristem import RootCauseEngine
-from agentsmeristem.probes import SqliteProbe
+from agentsmeristem.probes import SqliteProbe, SqliteQualityProbe
 from agentsmeristem.types import Finding
 
 
-def _build_probe() -> SqliteProbe | None:
-    """Build a SqliteProbe from MERISTEM_SQLITE_DBS="instance=path;instance2=path2"."""
+def _db_paths() -> dict[str, str]:
+    """Parse MERISTEM_SQLITE_DBS="instance=path;instance2=path2" into a mapping."""
     spec = os.environ.get("MERISTEM_SQLITE_DBS", "").strip()
-    if not spec:
-        return None
     paths: dict[str, str] = {}
     for pair in spec.split(";"):
         if "=" in pair:
             inst, path = pair.split("=", 1)
             paths[inst.strip()] = path.strip()
-    return SqliteProbe(paths) if paths else None
+    return paths
 
 
 mcp = FastMCP("agentsmeristem")
 
+_paths = _db_paths()
 _engine = RootCauseEngine(
     gms_url=os.environ.get("DATAHUB_GMS_URL", "http://localhost:8080"),
     token=os.environ.get("DATAHUB_GMS_TOKEN"),
     model=os.environ.get("MERISTEM_MODEL"),
-    probe=_build_probe(),
+    probe=SqliteProbe(_paths) if _paths else None,
+    quality_probe=SqliteQualityProbe(_paths) if _paths else None,
 )
 
 

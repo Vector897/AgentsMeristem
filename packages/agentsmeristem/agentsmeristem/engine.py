@@ -38,12 +38,15 @@ class RootCauseEngine:
         token: str | None = None,
         model: str | None = None,
         probe: WarehouseProbe | None = None,
+        quality_probe: Any | None = None,
     ) -> None:
         """model: local endpoint of the fine-tuned 7B (vLLM), or None for a default LLM.
-        probe: a WarehouseProbe to read actual data timestamps (freshness detection)."""
+        probe:         reads data timestamps (freshness detection).
+        quality_probe: scans tables for data-quality defects (quality detection)."""
         self.dh = DataHubClient(gms_url, token)
         self.model = model
         self.probe = probe
+        self.quality_probe = quality_probe
 
     # ── read: the three vignettes ────────────────────────────
     def trace_root_cause(
@@ -67,6 +70,13 @@ class RootCauseEngine:
         # downstream stage is the root cause (it failed to pull the latest data).
         if self.probe is not None:
             result = self._detect_freshness_root_cause(graph, lineage_path)
+            if result is not None:
+                return result
+
+        # Quality detection: a defect propagates unchanged downstream, so the root
+        # cause is the deepest upstream stage that still exhibits it.
+        if self.quality_probe is not None:
+            result = self._detect_quality_root_cause(graph, lineage_path)
             if result is not None:
                 return result
 
@@ -146,6 +156,63 @@ class RootCauseEngine:
             "transformations": [],
             "compliance_flags": [],
             "status": "stub",  # TODO(W1)
+        }
+
+    def _detect_quality_root_cause(
+        self, graph: dict[str, Any], lineage_path: list[str]
+    ) -> dict[str, Any] | None:
+        """Find the deepest upstream stage that still shows a data-quality defect."""
+        hops = graph["nodes"]  # urn -> hop distance (0 = symptom target)
+        target_urn = next((u for u, h in hops.items() if h == 0), None)
+        if target_urn is None:
+            return None
+
+        # Selective: only defects that actually reach the symptom's mart count. (A
+        # billing symptom won't be blamed on an age defect that forked to demographics.)
+        target_labels = {d["label"] for d in self.quality_probe.scan(target_urn)}
+        if not target_labels:
+            return None
+
+        found: dict[str, list[tuple[int, str, int, int]]] = {}
+        for urn in hops:
+            for d in self.quality_probe.scan(urn):
+                if d["label"] in target_labels:
+                    found.setdefault(d["label"], []).append(
+                        (hops[urn], urn, d["matched"], d["total"])
+                    )
+
+        # among defects present at the target, take the most prevalent there;
+        # origin = the deepest upstream stage that still shows it
+        def at_target(label: str) -> int:
+            return max((m for h, _, m, _ in found[label] if h == 0), default=0)
+
+        label = max(found, key=at_target)
+        occurrences = sorted(found[label], key=lambda t: -t[0])  # deepest first
+        origin_hop, origin_urn, matched, total = occurrences[0]
+        origin_name = origin_urn.split(",")[1] if "," in origin_urn else origin_urn
+        pct = (matched / total * 100) if total else 0.0
+
+        evidence = [
+            {
+                "kind": "data_quality",
+                "asset_urn": urn,
+                "detail": f"{m} rows fail '{label}' ({m / t * 100:.1f}%)" if t else f"{m} rows",
+                "observed_at": "",
+            }
+            for hop, urn, m, t in sorted(found[label], key=lambda t: t[0])
+        ]
+        return {
+            "root_cause_urn": origin_urn,
+            "lineage_path": lineage_path,
+            "candidates": [origin_urn],
+            "evidence": evidence,
+            "confidence": min(0.95, 0.7 + matched / max(total, 1)),
+            "suggested_action": (
+                f"Fix '{label}' at its origin {origin_name}: {matched} rows "
+                f"({pct:.1f}%) violate the rule and propagate downstream."
+            ),
+            "status": "diagnosed",
+            "incident_type": "FIELD",
         }
 
     # ── write: the loop ──────────────────────────────────────

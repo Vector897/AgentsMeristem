@@ -1,0 +1,20 @@
+Symptom: negative revenue in the billing mart
+  status:     diagnosed
+  root cause: healthcare.main.raw_patients
+  action:     Fix 'negative billing amount' at its origin healthcare.main.raw_patients: 1215 rows (2.2%) violate the rule and propagate downstream.
+  evidence (per stage):
+    - healthcare.main.mart_billing: 1215 rows fail 'negative billing amount' (2.2%)
+    - healthcare.main.staging_patients: 1215 rows fail 'negative billing amount' (2.2%)
+    - healthcare.main.raw_patients: 1215 rows fail 'negative billing amount' (2.2%)
+  incident raised: urn:li:incident:918bc496-82cd-4c2c-bbec-2f271a227edb
+
+Symptom: impossible values in the demographics mart
+  status:     diagnosed
+  root cause: healthcare.main.raw_patients
+  action:     Fix 'invalid age' at its origin healthcare.main.raw_patients: 832 rows (1.5%) violate the rule and propagate downstream.
+  evidence (per stage):
+    - healthcare.main.mart_demographics: 832 rows fail 'invalid age' (1.5%)
+    - healthcare.main.staging_patients: 832 rows fail 'invalid age' (1.5%)
+    - healthcare.main.raw_patients: 832 rows fail 'invalid age' (1.5%)
+  incident raised: urn:li:incident:693aba7e-99ee-4dce-ac86-dbfcb5b523b3
+

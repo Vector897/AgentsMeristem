@@ -37,6 +37,56 @@ class WarehouseProbe(Protocol):
         ...
 
 
+# Built-in quality checks. Each runs only on tables that actually have the column.
+QUALITY_CHECKS = [
+    {"label": "negative billing amount", "column": "billing_amount", "predicate": "billing_amount < 0"},
+    {"label": "null patient name", "column": "name", "predicate": "name IS NULL"},
+    {"label": "invalid age", "column": "age", "predicate": "CAST(age AS INTEGER) < 0 OR CAST(age AS INTEGER) > 120"},
+]
+
+
+class SqliteQualityProbe:
+    """Scan a table for planted data-quality defects (demo: SQLite-backed).
+
+    Returns the checks that fire (matched > 0). A quality defect propagates unchanged
+    downstream, so the root cause is the *deepest upstream* stage that still shows it.
+    """
+
+    def __init__(self, db_paths: dict[str, str], checks: list[dict] | None = None) -> None:
+        self.db_paths = db_paths
+        self.checks = checks or QUALITY_CHECKS
+
+    def scan(self, urn: str) -> list[dict]:
+        parsed = parse_dataset_name(urn)
+        if not parsed:
+            return []
+        instance, table = parsed
+        path = self.db_paths.get(instance)
+        if not path:
+            return []
+        defects: list[dict] = []
+        try:
+            conn = sqlite3.connect(path)
+            have = {c[1] for c in conn.execute(f'PRAGMA table_info("{table}")').fetchall()}
+            total = conn.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0]
+            for chk in self.checks:
+                if chk["column"] not in have:
+                    continue
+                matched = conn.execute(
+                    f'SELECT COUNT(*) FROM "{table}" WHERE {chk["predicate"]}'
+                ).fetchone()[0]
+                if matched:
+                    defects.append({"label": chk["label"], "matched": matched, "total": total})
+        except sqlite3.Error:
+            return []
+        finally:
+            try:
+                conn.close()
+            except Exception:
+                pass
+        return defects
+
+
 class SqliteProbe:
     """Demo probe backed by the static-assets SQLite files.
 
