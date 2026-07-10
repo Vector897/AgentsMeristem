@@ -1,0 +1,22 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agentsmeristem-mcp"
+version = "0.0.1"
+description = "MCP server for AgentsMeristem — plug lineage-native root-cause into any MCP host."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+authors = [{ name = "Vector897" }]
+dependencies = [
+    "mcp>=1.2.0",
+    "agentsmeristem",
+]
+
+[project.scripts]
+agentsmeristem-mcp = "agentsmeristem_mcp.server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["agentsmeristem_mcp"]
