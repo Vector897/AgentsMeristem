@@ -1,37 +1,85 @@
 """Thin client over DataHub OSS: read context, write findings.
 
-Reads use the acryl-datahub SDK / GraphQL; the incident write-back uses GraphQL
-`raiseIncident` (the MCP server has no incident tool — that gap is part of why
-this project exists; see docs/interfaces.md and DECISIONS.md).
+Lineage reads use the GMS `/relationships` REST endpoint (fast, 1-hop, no slice
+search) rather than the GraphQL `searchAcrossLineage` (which slice-times-out on a
+constrained box). Lineage is modeled as `DownstreamOf` edges:
+    OUTGOING DownstreamOf  = the asset's upstreams (it is downstream of its sources)
+    INCOMING DownstreamOf  = the asset's downstreams
+The incident write-back uses GraphQL `raiseIncident` (the MCP server has no incident
+tool — that gap is part of why this project exists; see DECISIONS.md).
 
-Status: scaffold. Methods define the surface the engine depends on; real calls
-are wired in W1 once the DataHub quickstart is up.
+Status: get_lineage is wired (W1, verified against showcase-ecommerce). search /
+get_entities / write tools still stubbed.
 """
 from __future__ import annotations
 
 from typing import Any
+
+import httpx
 
 
 class DataHubClient:
     def __init__(self, gms_url: str, token: str | None = None) -> None:
         self.gms_url = gms_url.rstrip("/")
         self.token = token
+        self._headers = {"Authorization": f"Bearer {token}"} if token else {}
 
     # ── reads ────────────────────────────────────────────────
     def search(self, query: str, limit: int = 10) -> list[dict[str, Any]]:
         """Structured keyword search over the catalog. TODO(W1)."""
         raise NotImplementedError("DataHubClient.search — wire in W1")
 
-    def get_lineage(
-        self, urn: str, direction: str = "upstream", max_hops: int = 10
-    ) -> dict[str, Any]:
-        """Fetch the lineage subgraph around an entity.
+    def _relationships(self, urn: str, direction_api: str, count: int = 200) -> list[str]:
+        """Fetch 1-hop DownstreamOf neighbours. direction_api: OUTGOING | INCOMING."""
+        resp = httpx.get(
+            f"{self.gms_url}/relationships",
+            params={
+                "urn": urn,
+                "types": "DownstreamOf",
+                "direction": direction_api,
+                "count": count,
+            },
+            headers=self._headers,
+            timeout=30.0,
+        )
+        resp.raise_for_status()
+        return [rel["entity"] for rel in resp.json().get("relationships", [])]
 
-        This is the backbone of root-cause traversal. Open question (ROADMAP W0):
-        does OSS return column-level paths directly, or must we assemble them?
-        TODO(W1).
+    def get_lineage(
+        self,
+        urn: str,
+        direction: str = "upstream",
+        max_hops: int = 10,
+        datasets_only: bool = True,
+    ) -> dict[str, Any]:
+        """Fetch the lineage subgraph around an entity by BFS over DownstreamOf edges.
+
+        Returns:
+            root:      the starting urn
+            direction: "upstream" | "downstream"
+            nodes:     {urn: hop_distance}
+            edges:     [[from_urn, to_urn], ...]
+        datasets_only filters out column-level (schemaField) nodes to keep the
+        table-level graph readable; set False to include column lineage.
         """
-        raise NotImplementedError("DataHubClient.get_lineage — wire in W1")
+        direction_api = "OUTGOING" if direction == "upstream" else "INCOMING"
+        nodes: dict[str, int] = {urn: 0}
+        edges: list[list[str]] = []
+        frontier = [urn]
+        for hop in range(1, max_hops + 1):
+            nxt: list[str] = []
+            for node in frontier:
+                for neighbor in self._relationships(node, direction_api):
+                    if datasets_only and not neighbor.startswith("urn:li:dataset:"):
+                        continue
+                    edges.append([node, neighbor])
+                    if neighbor not in nodes:
+                        nodes[neighbor] = hop
+                        nxt.append(neighbor)
+            if not nxt:
+                break
+            frontier = nxt
+        return {"root": urn, "direction": direction, "nodes": nodes, "edges": edges}
 
     def get_entities(self, urns: list[str]) -> list[dict[str, Any]]:
         """Batch-fetch entity aspects (schema, freshness, ownership). TODO(W1)."""
