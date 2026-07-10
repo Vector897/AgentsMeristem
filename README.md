@@ -38,9 +38,24 @@ The same lineage-reasoning core, triggered by different signals:
 > *Tuesday afternoon, an analyst* wants to drop a column — it checks forward lineage first: "don't — three dashboards and an ML feature still read it."
 > *Quarter-end, a compliance lead* needs provenance — it traces back to source and produces an auditable trail.
 
+## Open-source contribution
+
+We gave the DataHub-native baseline of this workflow back to the community as a new
+skill, **`datahub-triage`**, in the official skills registry:
+[datahub-project/datahub-skills#32](https://github.com/datahub-project/datahub-skills/pull/32).
+It localizes a failure using catalog-level signals (lineage, health, assertions,
+incidents); AgentsMeristem extends it by probing the actual warehouse data for the
+issues that are invisible in metadata. See [`packages/agentsmeristem-skill/`](packages/agentsmeristem-skill/).
+
 ## Status
 
-Early scaffolding. See [`ROADMAP.md`](ROADMAP.md) for the plan and [`docs/interfaces.md`](docs/interfaces.md) for the interface contract. Design decisions are logged in [`DECISIONS.md`](DECISIONS.md).
+Working end-to-end on real data. Two scenarios run against a live DataHub:
+
+- **Freshness** ([`examples/freshness_demo.py`](examples/freshness_demo.py)) — a stale mart is localized to the staging stage that lags its source, then an incident is written back.
+- **Data quality** ([`examples/quality_demo.py`](examples/quality_demo.py)) — a bad mart is localized to the origin defect, selectively (a billing symptom → the billing defect, not an unrelated one).
+- **Any agent, via MCP** ([`examples/mcp_client_check.py`](examples/mcp_client_check.py)) — the same tools driven over the MCP protocol.
+
+See [`ROADMAP.md`](ROADMAP.md) for the plan, [`docs/interfaces.md`](docs/interfaces.md) for the interface contract, and [`DECISIONS.md`](DECISIONS.md) for design decisions.
 
 ## License
 
