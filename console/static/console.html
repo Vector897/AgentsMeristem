@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AgentsMeristem — root-cause console</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <div class="topbar">
+      <div class="wrap">
+        <div class="brand"><span class="dot"></span> AgentsMeristem <span style="color: var(--text-dim); font-weight: 400">/ root-cause console</span></div>
+        <div class="nav"><a href="/">Home</a></div>
+      </div>
+    </div>
+
+    <div class="console">
+      <aside class="inbox">
+        <h2>Incident inbox</h2>
+        <div id="symptoms"></div>
+      </aside>
+      <main class="detail" id="detail">
+        <div class="empty">Select a symptom from the inbox to triage it.</div>
+      </main>
+    </div>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

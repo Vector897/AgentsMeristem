@@ -1,0 +1,5 @@
+# Console (Face A) backend
+fastapi>=0.110
+uvicorn[standard]>=0.29
+# plus the workspace packages (install editable from repo root):
+#   pip install -e packages/agentsmeristem
