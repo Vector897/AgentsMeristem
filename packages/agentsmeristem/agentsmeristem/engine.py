@@ -13,10 +13,22 @@ lands in W1. Shapes match docs/interfaces.md exactly.
 """
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from .datahub_client import DataHubClient
+from .probes import WarehouseProbe
 from .types import Finding
+
+
+def _to_date(ts: str | None) -> datetime | None:
+    """Parse the date prefix (YYYY-MM-DD) of a timestamp string."""
+    if not ts:
+        return None
+    try:
+        return datetime.strptime(str(ts)[:10], "%Y-%m-%d")
+    except ValueError:
+        return None
 
 
 class RootCauseEngine:
@@ -25,10 +37,13 @@ class RootCauseEngine:
         gms_url: str = "http://localhost:8080",
         token: str | None = None,
         model: str | None = None,
+        probe: WarehouseProbe | None = None,
     ) -> None:
-        """model: local endpoint of the fine-tuned 7B (vLLM), or None to use a default LLM."""
+        """model: local endpoint of the fine-tuned 7B (vLLM), or None for a default LLM.
+        probe: a WarehouseProbe to read actual data timestamps (freshness detection)."""
         self.dh = DataHubClient(gms_url, token)
         self.model = model
+        self.probe = probe
 
     # ── read: the three vignettes ────────────────────────────
     def trace_root_cause(
@@ -44,17 +59,72 @@ class RootCauseEngine:
         confidence) is pending the signal + LLM stages -> status "lineage_only".
         """
         graph = self.dh.get_lineage(target_urn, direction="upstream", max_hops=max_hops)
-        # deepest-upstream ordering: the candidates furthest from the symptom
         by_hop = sorted(graph["nodes"].items(), key=lambda kv: -kv[1])
         lineage_path = [urn for urn, _ in by_hop]
+
+        # Freshness detection: if a probe is available, read each stage's real max
+        # timestamp and find the edge where a downstream stage lags its upstream — that
+        # downstream stage is the root cause (it failed to pull the latest data).
+        if self.probe is not None:
+            result = self._detect_freshness_root_cause(graph, lineage_path)
+            if result is not None:
+                return result
+
         return {
-            "root_cause_urn": "",  # pending signal-ranking + LLM (W1)
+            "root_cause_urn": "",  # no probe / no gap found -> lineage only
             "lineage_path": lineage_path,
             "candidates": [u for u, h in by_hop if h == (by_hop[0][1] if by_hop else 0)],
             "evidence": [],
             "confidence": 0.0,
             "suggested_action": "",
             "status": "lineage_only",
+        }
+
+    def _detect_freshness_root_cause(
+        self, graph: dict[str, Any], lineage_path: list[str], min_lag_days: int = 1
+    ) -> dict[str, Any] | None:
+        """Find the stage whose data lags its upstream — the freshness root cause."""
+        ts: dict[str, dict | None] = {u: self.probe.max_timestamp(u) for u in graph["nodes"]}
+        worst = None  # (lag_days, downstream_urn, upstream_urn, down_ts, up_ts)
+        for down, up in graph["edges"]:
+            d, u = _to_date((ts.get(down) or {}).get("max")), _to_date((ts.get(up) or {}).get("max"))
+            if d is None or u is None:
+                continue
+            lag = (u - d).days
+            if lag >= min_lag_days and (worst is None or lag > worst[0]):
+                worst = (lag, down, up, ts[down], ts[up])
+        if worst is None:
+            return None
+
+        lag, down, up, down_ts, up_ts = worst
+        evidence = [
+            {
+                "kind": "freshness",
+                "asset_urn": down,
+                "detail": f"latest data {down_ts['max']} (col {down_ts['column']})",
+                "observed_at": down_ts["max"],
+            },
+            {
+                "kind": "freshness",
+                "asset_urn": up,
+                "detail": f"upstream latest data {up_ts['max']} (col {up_ts['column']})",
+                "observed_at": up_ts["max"],
+            },
+        ]
+        down_name = down.split(",")[1] if "," in down else down
+        up_name = up.split(",")[1] if "," in up else up
+        return {
+            "root_cause_urn": down,
+            "lineage_path": lineage_path,
+            "candidates": [down],
+            "evidence": evidence,
+            "confidence": min(0.95, 0.6 + 0.05 * lag),
+            "suggested_action": (
+                f"Re-run the load for {down_name}: its data lags upstream "
+                f"{up_name} by {lag} days ({down_ts['max']} vs {up_ts['max']})."
+            ),
+            "status": "diagnosed",
+            "incident_type": "FRESHNESS",
         }
 
     def assess_impact(

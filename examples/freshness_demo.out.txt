@@ -1,0 +1,12 @@
+Symptom: the daily-summary report is stale.
+
+  status:     diagnosed
+  root cause: nyc_taxi_pipeline.main.staging_trips
+  confidence: 0.95
+  action:     Re-run the load for nyc_taxi_pipeline.main.staging_trips: its data lags upstream nyc_taxi_pipeline.main.raw_trips by 9 days (2016-03-01 vs 2016-03-10 10:48:55).
+  evidence:
+    - nyc_taxi_pipeline.main.staging_trips: latest data 2016-03-01 (col trip_date)
+    - nyc_taxi_pipeline.main.raw_trips: upstream latest data 2016-03-10 10:48:55 (col tpep_pickup_datetime)
+
+Writing the finding back to DataHub ...
+  incident raised: urn:li:incident:619062b2-ad28-4511-9fd2-fa03735fbc1f
