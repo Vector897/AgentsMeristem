@@ -24,6 +24,7 @@ models/**/*.safetensors
 models/**/*.bin
 models/**/*.pt
 models/**/checkpoints/
+training/out/
 *.ckpt
 data/raw/
 data/synthetic/

@@ -1,34 +1,46 @@
 # DataHub-Agent-Bench
 
-> A reproducible benchmark for lineage-aware root-cause agents on DataHub.
-> Status: **spec only** (2026-07-10). Built out in W3.
+A reproducible benchmark for **lineage-aware root-cause localization**. Given a pipeline's
+lineage, per-stage signals, and DataHub context, a solver must name the single stage that
+is the root cause of a downstream symptom. It's the GPU-adjacent community artifact: an
+open eval + leaderboard anyone can run to measure whether an agent actually *finds* root
+causes — not just describes symptoms.
 
-The GPU differentiator turned into a community artifact: a standard eval + leaderboard so anyone can measure whether an agent actually finds root causes — not just describes symptoms.
+## Design
 
-## Tracks
+200 synthetic scenarios in 4 buckets — `{freshness, quality} × {clean, noisy}`:
 
-| Track | Datapack | Planted problem |
-|---|---|---|
-| `freshness` | nyc-taxi | 3-stage pipeline with planted freshness issues |
-| `quality` | healthcare | ~55k synthetic records with planted data-quality issues |
+- **clean** — the raw signal points straight at the root. A signal-only rule solves it.
+- **noisy** — the raw signal is **misleading**; only DataHub context disambiguates:
+  - _freshness/noisy_ — a distractor stage has a larger raw lag, but its **SLA is weekly**,
+    so that lag is within spec; the real culprit is a daily-SLA stage with a smaller lag.
+  - _quality/noisy_ — the symptom is a **derived** defect at the mart (negative
+    `length_of_stay`); the glossary says it comes from **swapped dates at the source** — a
+    different column upstream. Signal-only blames the mart; context traces it to raw.
 
-## Metrics
+Scenarios are pure data (no live DataHub needed). The generator is seeded for
+reproducibility; train (seed 7) and eval (seed 42) are disjoint.
 
-| Metric | Meaning | Direction |
-|---|---|---|
-| `root_cause_accuracy@1` / `@3` | is the true root cause in the top-k of the returned path? | higher |
-| `localization_steps` | hops / tool-calls to reach the root cause | lower |
-| `writeback_validity` | is the written incident / structured property well-formed and correct? | higher |
-| `ablation_gain` | accuracy delta: with vs without DataHub lineage context | higher |
+## Run
 
-## Models compared
+```bash
+python bench/run.py                                    # deterministic baseline (below)
+BENCH_LLM=1 OPENAI_API_KEY=sk-... python bench/run.py  # + GPT-4o-mini (no-ctx / ctx)
+BENCH_LOCAL_URL=http://localhost:8000/v1 python bench/run.py   # + local fine-tuned 7B (vLLM)
+```
 
-- `gpt-4o-mini` (API baseline)
-- `Qwen2.5-Coder-7B` (base, no fine-tune)
-- `agentsmeristem-7b` (our fine-tuned, local via vLLM)
+Outputs `leaderboard.md` and `results.jsonl`.
 
-The ablation (`ablation_gain`) is the headline number: it reproduces the "context makes the agent go from symptom to root cause in one or two steps" story with hard data.
+## Solvers
 
-## Ground truth
+| Solver                        | What it is                                                        |
+| ----------------------------- | ----------------------------------------------------------------- |
+| `deterministic (signal-only)` | AgentsMeristem's boundary rule with no context — the baseline      |
+| `gpt-4o-mini (no-ctx / ctx)`  | API model; the two rows are the **context ablation**              |
+| `agentsmeristem-7b (ctx)`     | the fine-tuned local model (see `training/`) — cheaper, zero-egress |
 
-The datapacks ship planted problems — those are the answers. A small hand-verified label set (5–10 cases per track) bootstraps the scorer in W0; expanded to full in W3.
+## Current result (deterministic baseline)
+
+See `leaderboard.md`. The signal-only rule scores **100% on clean, 54% on freshness/noisy,
+0% on quality/noisy** — a clean picture of exactly where context (and a model that uses it)
+is required. Those noisy buckets are the headroom the fine-tuned 7B is built to close.
