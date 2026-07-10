@@ -1,0 +1,42 @@
+# ── Python ──────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.env
+.env.*
+.ipynb_checkpoints/
+
+# ── Node / frontend (console) ───────────────────────────
+node_modules/
+.next/
+dist-frontend/
+*.log
+
+# ── Models & data (large / private — never commit) ──────
+# Fine-tuned weights, checkpoints, and raw datasets live outside git.
+# Publish weights to Hugging Face and link them from models/README.md.
+models/**/*.safetensors
+models/**/*.bin
+models/**/*.pt
+models/**/checkpoints/
+*.ckpt
+data/raw/
+data/synthetic/
+*.duckdb
+*.sqlite
+
+# ── Local lifecycle: dirty / private working area ───────
+lab/raw-data/
+lab/scratch/
+lab/notes/private/
+
+# ── OS / editor ─────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
