@@ -36,19 +36,25 @@ class RootCauseEngine:
     ) -> dict[str, Any]:
         """On-call: walk upstream lineage from a symptom to the root cause.
 
-        Planned flow (W1):
-          1. self.dh.get_lineage(target_urn, "upstream", max_hops)
-          2. deterministic BFS -> candidate paths
-          3. self.dh.get_entities(candidates) -> freshness/schema/run signals
-          4. LLM discriminates the true root among candidates -> evidence chain
+        Flow:
+          1. get_lineage(upstream) -> real subgraph  [DONE]
+          2. rank upstream candidates by signals (freshness/schema/run)  [W1: needs get_entities]
+          3. LLM discriminates the true root among candidates  [W1]
+        Currently returns the real upstream lineage_path; diagnosis (root_cause +
+        confidence) is pending the signal + LLM stages -> status "lineage_only".
         """
+        graph = self.dh.get_lineage(target_urn, direction="upstream", max_hops=max_hops)
+        # deepest-upstream ordering: the candidates furthest from the symptom
+        by_hop = sorted(graph["nodes"].items(), key=lambda kv: -kv[1])
+        lineage_path = [urn for urn, _ in by_hop]
         return {
-            "root_cause_urn": "",
-            "lineage_path": [],
+            "root_cause_urn": "",  # pending signal-ranking + LLM (W1)
+            "lineage_path": lineage_path,
+            "candidates": [u for u, h in by_hop if h == (by_hop[0][1] if by_hop else 0)],
             "evidence": [],
             "confidence": 0.0,
             "suggested_action": "",
-            "status": "stub",  # TODO(W1): implement
+            "status": "lineage_only",
         }
 
     def assess_impact(
@@ -74,10 +80,22 @@ class RootCauseEngine:
 
     # ── write: the loop ──────────────────────────────────────
     def record_finding(self, target_urn: str, finding: Finding) -> dict[str, Any]:
-        """Write back: raise an incident + set structured properties.
-
-        Planned flow (W1):
-          incident_urn = self.dh.raise_incident(target_urn, ...)
-          self.dh.set_structured_properties(target_urn, {root_cause, agent_verdict, ...})
-        """
-        return {"incident_urn": "", "status": "stub"}  # TODO(W1)
+        """Write back: raise a DataHub incident carrying the diagnosis, so the next
+        person or agent inherits it. (Structured-property write-back is W1+.)"""
+        root = finding.get("root_cause_urn", "")
+        title = f"[AgentsMeristem] {finding.get('verdict', 'finding')}"
+        desc_lines = [
+            finding.get("verdict", ""),
+            f"Root cause: {root}" if root else "",
+            f"Confidence: {finding.get('confidence', 0.0):.2f}",
+        ]
+        for ev in finding.get("evidence", []):
+            desc_lines.append(f"- {ev.get('kind')}: {ev.get('detail')} ({ev.get('asset_urn')})")
+        description = "\n".join(line for line in desc_lines if line)
+        incident_urn = self.dh.raise_incident(
+            urn=target_urn,
+            title=title,
+            description=description,
+            incident_type=finding.get("incident_type", "CUSTOM"),
+        )
+        return {"incident_urn": incident_urn, "status": "ok"}

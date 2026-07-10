@@ -85,13 +85,48 @@ class DataHubClient:
         """Batch-fetch entity aspects (schema, freshness, ownership). TODO(W1)."""
         raise NotImplementedError("DataHubClient.get_entities — wire in W1")
 
+    def _graphql(self, query: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
+        resp = httpx.post(
+            f"{self.gms_url}/api/graphql",
+            json={"query": query, "variables": variables or {}},
+            headers=self._headers,
+            timeout=30.0,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        if data.get("errors"):
+            raise RuntimeError(f"GraphQL error: {data['errors'][0].get('message')}")
+        return data["data"]
+
     # ── writes (the loop) ────────────────────────────────────
     def raise_incident(
-        self, urn: str, title: str, description: str, incident_type: str
+        self, urn: str, title: str, description: str, incident_type: str = "CUSTOM"
     ) -> str:
-        """Open a DataHub incident via GraphQL; returns the incident URN. TODO(W1)."""
-        raise NotImplementedError("DataHubClient.raise_incident — wire in W1")
+        """Open a DataHub incident via GraphQL; returns the incident URN.
+
+        incident_type: FRESHNESS | VOLUME | FIELD | SQL | DATA_SCHEMA | OPERATIONAL | CUSTOM
+        Verified against GMS v1.5.0.6.
+        """
+        q = """
+        mutation raise($input: RaiseIncidentInput!) { raiseIncident(input: $input) }
+        """
+        data = self._graphql(
+            q,
+            {
+                "input": {
+                    "resourceUrn": urn,
+                    "type": incident_type,
+                    "title": title,
+                    "description": description,
+                }
+            },
+        )
+        return data["raiseIncident"]
 
     def set_structured_properties(self, urn: str, props: dict[str, Any]) -> None:
-        """Persist typed findings (root_cause, agent_verdict, confidence, ...). TODO(W1)."""
-        raise NotImplementedError("DataHubClient.set_structured_properties — wire in W1")
+        """Persist typed findings (root_cause, agent_verdict, confidence, ...).
+
+        Requires the structured-property definitions to exist first (created once via
+        the SDK). Deferred to W1+ — record_finding uses raise_incident for now.
+        """
+        raise NotImplementedError("set_structured_properties — needs property defs (W1+)")
