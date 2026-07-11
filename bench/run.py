@@ -84,8 +84,15 @@ def write_leaderboard(results: list[dict], n: int) -> None:
         "",
         "**Reading it:** a signal-only rule aces the *clean* buckets and collapses on *noisy* —",
         "those are designed so the raw signal misleads and only DataHub context (SLAs, glossary)",
-        "disambiguates. `ctx` vs `no-ctx` is the ablation; the fine-tuned 7B is meant to win the",
-        "noisy buckets at a fraction of the size and cost, fully local.",
+        "disambiguates. `ctx` vs `no-ctx` is the ablation; the fine-tuned 7B wins the noisy buckets",
+        "at a fraction of the size and cost, fully local.",
+        "",
+        "**Caveat (read before quoting the 7B number):** train (seed 7) and eval (seed 42) draw",
+        "from the *same* generator, so the fine-tuned model's ~100% reflects mastery of these",
+        "*pattern families* in-distribution — it proves the direction (DataHub context is learnable",
+        "into a small local model that recovers cases a signal-only rule can't), not real-world",
+        "robustness. To make it a defensible claim: hold out unseen pattern families, add generator",
+        "diversity, run the GPT-4o-mini rows to contextualize, and add real-DataHub scenarios.",
         "",
     ]
     (HERE / "leaderboard.md").write_text("\n".join(lines), encoding="utf-8")
