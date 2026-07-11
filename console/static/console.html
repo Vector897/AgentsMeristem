@@ -4,26 +4,48 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>AgentsMeristem — root-cause console</title>
-    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/style.css?v=3" />
+    <script src="/vendor/cytoscape.min.js"></script>
+    <script src="/vendor/lucide.min.js"></script>
   </head>
-  <body>
-    <div class="topbar">
-      <div class="wrap">
-        <div class="brand"><span class="dot"></span> AgentsMeristem <span style="color: var(--text-dim); font-weight: 400">/ root-cause console</span></div>
-        <div class="nav"><a href="/">Home</a></div>
+  <body class="app">
+    <!-- ── left rail ── -->
+    <aside class="rail">
+      <a class="rail-brand" href="/">
+        <span class="logo-mark"><i data-lucide="git-branch-plus"></i></span>
+        <span class="logo-text">AgentsMeristem</span>
+      </a>
+
+      <nav class="rail-nav" id="railnav">
+        <a href="#/overview" data-view="overview"><i data-lucide="layout-dashboard"></i> Overview</a>
+        <a href="#/incidents" data-view="incidents"><i data-lucide="siren"></i> Incidents <span class="nav-count" id="navOpen"></span></a>
+        <a href="#/lineage" data-view="lineage"><i data-lucide="workflow"></i> Lineage</a>
+        <a href="#/connect" data-view="connect"><i data-lucide="plug"></i> Connect an agent</a>
+        <a href="#/settings" data-view="settings"><i data-lucide="settings"></i> Settings</a>
+      </nav>
+
+      <div class="rail-foot">
+        <div class="health" id="railHealth">
+          <span class="dot-live"></span> checking DataHub…
+        </div>
+        <div class="rail-egress"><i data-lucide="shield-check"></i> Zero data egress · runs local</div>
       </div>
+    </aside>
+
+    <!-- ── main column ── -->
+    <div class="main">
+      <header class="topbar">
+        <div class="crumbs" id="crumbs">Overview</div>
+        <div class="top-actions">
+          <div class="search"><i data-lucide="search"></i><input id="search" placeholder="Search assets, incidents…" /></div>
+          <a class="icon-btn" href="https://github.com/Vector897/AgentsMeristem" title="GitHub"><i data-lucide="github"></i></a>
+          <div class="avatar" title="data-oncall">DO</div>
+        </div>
+      </header>
+
+      <main class="view" id="view"></main>
     </div>
 
-    <div class="console">
-      <aside class="inbox">
-        <h2>Incident inbox</h2>
-        <div id="symptoms"></div>
-      </aside>
-      <main class="detail" id="detail">
-        <div class="empty">Select a symptom from the inbox to triage it.</div>
-      </main>
-    </div>
-
-    <script src="/app.js"></script>
+    <script src="/app.js?v=3"></script>
   </body>
 </html>

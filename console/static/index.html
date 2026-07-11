@@ -4,7 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>AgentsMeristem — infrastructure for the agent ecosystem</title>
-    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/style.css?v=3" />
+    <script src="/vendor/lucide.min.js"></script>
   </head>
   <body>
     <div class="topbar">
@@ -12,13 +13,14 @@
         <div class="brand"><span class="dot"></span> AgentsMeristem</div>
         <div class="nav">
           <a href="/console.html">Console</a>
-          <a href="https://github.com/Vector897/AgentsMeristem">GitHub</a>
+          <a href="https://github.com/Vector897/AgentsMeristem"><i data-lucide="github"></i> GitHub</a>
         </div>
       </div>
     </div>
 
     <div class="wrap">
       <section class="hero">
+        <span class="hero-badge"><i data-lucide="shield-check"></i> Apache-2.0 · runs local · zero data egress</span>
         <h1>AgentsMeristem</h1>
         <div class="tag">Infrastructure for the agent ecosystem. Any agent can use it.</div>
         <p class="lead">
@@ -27,20 +29,27 @@
           next person, or the next agent, inherits it. Runs local. Your data never leaves the
           network.
         </p>
+        <div class="hero-cta">
+          <a class="btn primary" href="/console.html"><i data-lucide="layout-dashboard"></i> Open the console</a>
+          <a class="btn ghost" href="https://github.com/Vector897/AgentsMeristem/tree/main/packages/agentsmeristem-mcp"><i data-lucide="plug"></i> Embed via MCP</a>
+        </div>
       </section>
 
       <section class="cards">
         <div class="card">
+          <div class="card-ico"><i data-lucide="layout-dashboard"></i></div>
           <h3>Use it here</h3>
           <p>Open the root-cause console: pick a symptom, watch it localize the break, write an incident back to DataHub.</p>
           <a class="cta" href="/console.html">Open the console →</a>
         </div>
         <div class="card">
+          <div class="card-ico"><i data-lucide="plug"></i></div>
           <h3>Embed in your agent</h3>
           <p>One config block adds it to Claude, Cursor, Cline, or Goose as an MCP tool — the same capability, in your stack.</p>
           <a class="cta" href="https://github.com/Vector897/AgentsMeristem/tree/main/packages/agentsmeristem-mcp">MCP setup →</a>
         </div>
         <div class="card">
+          <div class="card-ico"><i data-lucide="book-open"></i></div>
           <h3>Read the docs</h3>
           <p>The interface contract, the SDK, and the DataHub-Agent-Bench that measures it.</p>
           <a class="cta" href="https://github.com/Vector897/AgentsMeristem">Docs →</a>
@@ -63,7 +72,7 @@
       </section>
 
       <div style="text-align: center; margin-bottom: 70px">
-        <a class="btn" href="/console.html">Open the console</a>
+        <a class="btn primary" href="/console.html"><i data-lucide="layout-dashboard"></i> Open the console</a>
       </div>
     </div>
 
@@ -74,5 +83,9 @@
         data egress
       </div>
     </footer>
+
+    <script>
+      window.lucide && window.lucide.createIcons();
+    </script>
   </body>
 </html>
