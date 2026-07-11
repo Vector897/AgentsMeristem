@@ -65,6 +65,18 @@ def build_solvers() -> list:
 
 
 def write_leaderboard(results: list[dict], n: int) -> None:
+    # Preserve rows for solvers not run this time (e.g. a fine-tuned model evaluated
+    # separately on the cluster), so a local run doesn't drop them.
+    current = {r["solver"] for r in results}
+    preserved: list[str] = []
+    lb_path = HERE / "leaderboard.md"
+    if lb_path.exists():
+        for ln in lb_path.read_text(encoding="utf-8").splitlines():
+            if ln.startswith("| ") and "---" not in ln and not ln.startswith("| Solver"):
+                solver = ln.split("|")[1].strip()
+                if solver and solver not in current:
+                    preserved.append(ln)
+
     lines = [
         "# DataHub-Agent-Bench — leaderboard",
         "",
@@ -80,6 +92,7 @@ def write_leaderboard(results: list[dict], n: int) -> None:
             f"| {r['solver']} | {r['overall']:.0%} | {b['freshness/clean']:.0%} | "
             f"{b['freshness/noisy']:.0%} | {b['quality/clean']:.0%} | {b['quality/noisy']:.0%} |"
         )
+    lines.extend(preserved)
     lines += [
         "",
         "**Reading it:** a signal-only rule aces the *clean* buckets and collapses on *noisy* —",

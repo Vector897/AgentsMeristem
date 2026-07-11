@@ -177,6 +177,109 @@ def _make_quality(rng: random.Random, sid: str, noisy: bool) -> dict:
     }
 
 
+def _make_freshness_holdout(rng: random.Random, sid: str) -> dict:
+    """HELD-OUT pattern: the SOURCE is stale (its external feed stopped). No internal
+    stage lags its upstream — every stage carries the same stale date — so the root is
+    the source itself. A model that learned "the source is usually fine, blame a middle
+    stage" (the training pattern) should get this wrong; only real reasoning gets it."""
+    platform = rng.choice(PLATFORMS)
+    domain = rng.choice(DOMAINS)
+    depth = rng.randint(3, 4)
+    names = _chain_names(domain, depth)
+    urns = [_urn(platform, n) for n in names]
+    lag = rng.choice([2, 3, 4])
+    stale = _iso(date(2026, 6, 1) - timedelta(days=lag))
+    stages = [
+        {
+            "urn": urns[i],
+            "name": names[i],
+            "hop": i,
+            "upstream": [urns[i - 1]] if i > 0 else [],
+            "sla": "daily",
+            "signal": {"max_ts": stale},  # every stage equally stale — no internal lag
+        }
+        for i in range(depth)
+    ]
+    glossary = [
+        {
+            "term": "External feed",
+            "definition": (
+                f"{names[0]} is loaded from an external daily feed. When {names[0]} itself "
+                f"is stale and no downstream stage lags its own upstream, the external feed "
+                f"is the root cause — not any internal transformation."
+            ),
+        }
+    ]
+    return {
+        "id": sid,
+        "issue": "freshness",
+        "difficulty": "holdout",
+        "symptom_urn": urns[-1],
+        "root_cause_urn": urns[0],
+        "stages": stages,
+        "glossary": glossary,
+        "note": "held-out: stale external source (no internal lag)",
+    }
+
+
+def _make_quality_holdout(rng: random.Random, sid: str) -> dict:
+    """HELD-OUT pattern: a bad transformation introduces the defect at a MIDDLE stage —
+    it is NOT present in raw. The origin is the middle stage, not the source. A model
+    that learned "quality defects come from raw" should over-blame raw here."""
+    platform = rng.choice(PLATFORMS)
+    domain = rng.choice(DOMAINS)
+    depth = rng.randint(3, 4)
+    names = _chain_names(domain, depth)
+    urns = [_urn(platform, n) for n in names]
+    total = rng.choice([20000, 55000])
+    matched = int(total * rng.choice([0.02, 0.04]))
+    root_idx = rng.randint(1, depth - 2) if depth > 3 else 1  # a middle stage, never raw
+    label = "duplicate rows from a bad join"
+    stages = []
+    for i in range(depth):
+        defects = []
+        if i >= root_idx:  # present from the buggy stage downstream; raw is clean
+            defects.append({"label": label, "column": "id", "matched": matched, "total": total})
+        stages.append(
+            {"urn": urns[i], "name": names[i], "hop": i, "upstream": [urns[i - 1]] if i > 0 else [], "signal": {"defects": defects, "total": total}}
+        )
+    glossary = [
+        {
+            "term": "Join fan-out",
+            "definition": (
+                f"{names[root_idx]} joins upstream tables; a wrong join key fans out rows. "
+                f"The duplicates appear first at {names[root_idx]}, not at the raw source — "
+                f"the raw source is clean. Fix the join at {names[root_idx]}."
+            ),
+        }
+    ]
+    return {
+        "id": sid,
+        "issue": "quality",
+        "difficulty": "holdout",
+        "symptom_urn": urns[-1],
+        "symptom_defect": label,
+        "root_cause_urn": urns[root_idx],
+        "stages": stages,
+        "glossary": glossary,
+        "note": "held-out: defect introduced mid-pipeline, raw is clean",
+    }
+
+
+def generate_holdout(n: int = 100, seed: int = 99) -> list[dict]:
+    """Unseen pattern families (not in the training distribution) — a true generalization
+    test. Expect a model that memorized the training patterns to drop here."""
+    rng = random.Random(seed)
+    out: list[dict] = []
+    for i in range(n):
+        sid = f"ho-{i:04d}"
+        if i % 2 == 0:
+            out.append(_make_freshness_holdout(rng, sid))
+        else:
+            out.append(_make_quality_holdout(rng, sid))
+    return out
+
+
 def generate(n: int = 200, seed: int = 42) -> list[dict]:
     """Generate a reproducible scenario set: 4 buckets (issue × difficulty)."""
     rng = random.Random(seed)
