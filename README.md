@@ -1,3 +1,5 @@
+<p align="center"><img src="Logo.png" alt="AgentsMeristem" width="150"></p>
+
 <h1 align="center">AgentsMeristem</h1>
 
 <p align="center"><b>Infrastructure for the agent ecosystem. Any agent can use it.</b></p>
@@ -20,7 +22,13 @@ It ships in two forms:
 - **A capability layer** any agent plugs into — as an **MCP tool**, a **DataHub Skill**, or a **Python SDK**.
 - **A reference product** — a root-cause console you can use directly, with a landing page that demos the embed-in-your-agent flow.
 
+## Architecture
+
+<p align="center"><img src="Architecture.png" alt="AgentsMeristem architecture" width="760"></p>
+
 ## One engine, many incidents
+
+<p align="center"><img src="six_scenarios.png" alt="One engine, six data-incident scenarios" width="760"></p>
 
 The same lineage-reasoning core, triggered by different signals:
 
