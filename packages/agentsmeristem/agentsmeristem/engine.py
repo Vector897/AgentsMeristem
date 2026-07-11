@@ -141,21 +141,33 @@ class RootCauseEngine:
         self, target_urn: str, proposed_change: str, direction: str = "downstream"
     ) -> dict[str, Any]:
         """Preventive: before editing/dropping, who breaks? (forward lineage)."""
+        graph = self.dh.get_lineage(target_urn, direction="downstream", max_hops=20)
+        blast_radius = [u for u in graph["nodes"] if u != target_urn]
+        breaking = [u for u, h in graph["nodes"].items() if h == 1]  # direct consumers
         return {
-            "blast_radius": [],
-            "breaking": [],
-            "is_safe": True,
-            "notes": "",
-            "status": "stub",  # TODO(W1)
+            "blast_radius": blast_radius,
+            "breaking": breaking,
+            "is_safe": len(blast_radius) == 0,
+            "notes": (
+                f"{len(blast_radius)} downstream assets depend on {target_urn.split(',')[1] if ',' in target_urn else target_urn}; "
+                f"{len(breaking)} consume it directly. Change '{proposed_change}' will ripple to all of them."
+            ),
+            "status": "ok",
         }
 
     def trace_provenance(self, target_urn: str) -> dict[str, Any]:
-        """Compliance: prove where an asset/model's data comes from."""
+        """Compliance: prove where an asset/model's data comes from (upstream to sources)."""
+        graph = self.dh.get_lineage(target_urn, direction="upstream", max_hops=20)
+        edges = graph["edges"]
+        children = {e[0] for e in edges}
+        parents = {e[1] for e in edges}
+        sources = sorted(parents - children)  # upstream-most: are parents, never children
+        transformations = sorted((children | parents) - set(sources) - {target_urn})
         return {
-            "sources": [],
-            "transformations": [],
-            "compliance_flags": [],
-            "status": "stub",  # TODO(W1)
+            "sources": sources,
+            "transformations": transformations,
+            "compliance_flags": [],  # extend with PII/residency tags from get_entities
+            "status": "ok",
         }
 
     def _detect_quality_root_cause(
