@@ -9,7 +9,7 @@ AgentsMeristem gives any AI agent a <b>lineage-native root-cause sense</b> —
 the shared foundation your whole agent stack roots into.
 </p>
 
-> ⚠️ Work in progress — built for the [Build with DataHub: The Agent Hackathon](https://datahub.devpost.com/) (deadline 2026-08-10). Licensed under Apache-2.0.
+> Licensed under Apache-2.0 · Runs local, zero data egress
 
 ---
 
