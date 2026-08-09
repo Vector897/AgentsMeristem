@@ -63,8 +63,6 @@ Working end-to-end on real data. Two scenarios run against a live DataHub:
 - **Data quality** ([`examples/quality_demo.py`](examples/quality_demo.py)) — a bad mart is localized to the origin defect, selectively (a billing symptom → the billing defect, not an unrelated one).
 - **Any agent, via MCP** ([`examples/mcp_client_check.py`](examples/mcp_client_check.py)) — the same tools driven over the MCP protocol.
 
-See [`ROADMAP.md`](ROADMAP.md) for the plan, [`docs/interfaces.md`](docs/interfaces.md) for the interface contract, and [`DECISIONS.md`](DECISIONS.md) for design decisions.
-
 ## License
 
 [Apache-2.0](LICENSE) © 2026 Vector897

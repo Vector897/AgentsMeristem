@@ -32,7 +32,7 @@ bash scripts/load-dataset.sh $(pwd)/static-assets/datasets/healthcare
 
 > `scripts/load-dataset.sh` loads via a `python:3.11-slim` container (dodges the Windows
 > drive-letter bug, pulls the `sqlalchemy` plugin, reaches the host GMS). If `add_lineage`
-> reports "No datasets found", wait for indexing and re-run it — see `lab/notes/W0-findings.md`.
+> reports "No datasets found", wait for indexing and re-run it.
 
 ## 2. Install the packages
 

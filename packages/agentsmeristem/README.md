@@ -12,7 +12,7 @@ result = engine.trace_root_cause(
 )
 ```
 
-Four methods, matching [`docs/interfaces.md`](../../docs/interfaces.md):
+Four methods:
 `trace_root_cause`, `assess_impact`, `trace_provenance`, `record_finding`.
 
 > Status: scaffold. Methods return `status="stub"` results so the agent → engine

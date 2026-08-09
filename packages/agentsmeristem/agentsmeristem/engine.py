@@ -9,7 +9,7 @@ grounding is why the model can be small and local — see arXiv:2310.01798.
 
 Status: scaffold. Each method returns a well-formed result with status="stub" so
 the full path (agent -> MCP -> engine -> response) is exercisable now; real logic
-lands in W1. Shapes match docs/interfaces.md exactly.
+lands in W1.
 """
 from __future__ import annotations
 

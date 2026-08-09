@@ -6,7 +6,7 @@ constrained box). Lineage is modeled as `DownstreamOf` edges:
     OUTGOING DownstreamOf  = the asset's upstreams (it is downstream of its sources)
     INCOMING DownstreamOf  = the asset's downstreams
 The incident write-back uses GraphQL `raiseIncident` (the MCP server has no incident
-tool — that gap is part of why this project exists; see DECISIONS.md).
+tool — that gap is part of why this project exists).
 
 Status: get_lineage is wired (W1, verified against showcase-ecommerce). search /
 get_entities / write tools still stubbed.

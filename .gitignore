@@ -49,3 +49,11 @@ Thumbs.db
 # ── Temp demo capture (screenshots for Devpost gallery + click script) ──
 /screenshot-*.png
 /demo/CLICK_SCRIPT.md
+
+# ── Local-only project docs: kept local, never published to GitHub ──
+/SUBMISSION.md
+/ROADMAP.md
+/DECISIONS.md
+/demo/DEMO_SCRIPT.md
+/docs/interfaces.md
+/lab/
