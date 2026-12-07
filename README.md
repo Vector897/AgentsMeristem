@@ -9,13 +9,23 @@ AgentsMeristem gives any AI agent a <b>lineage-native root-cause sense</b> —
 the shared foundation your whole agent stack roots into.
 </p>
 
+[![tests](https://github.com/Vector897/AgentsMeristem/actions/workflows/tests.yml/badge.svg)](https://github.com/Vector897/AgentsMeristem/actions/workflows/tests.yml)
+
 > Licensed under Apache-2.0 · Runs local, zero data egress
 
 ---
 
+## At a glance
+
+| | |
+|---|---|
+| **Problem** | When a dashboard goes stale or a column goes bad, the symptom shows up far downstream of the cause, and data catalogs only see metadata, not the data itself. |
+| **Approach** | Walk the DataHub lineage graph upstream from the symptom, query the actual tables at each stage, and write the diagnosis back to DataHub as an incident. |
+| **Evidence** | Unit tests in [`tests/`](tests/) run in CI · runnable examples against a live DataHub in [`examples/`](examples/) · benchmark in [`bench/`](bench/) |
+
 ## What it is
 
-When data breaks, an agent shouldn't guess. AgentsMeristem detects an anomaly, **traces it through the DataHub lineage graph** to the real upstream root cause, and **writes the finding back** so the next person — or the next agent — inherits it. The reasoning core is a **fine-tuned 7B model that runs local**: your data never leaves the network.
+When data breaks, an agent shouldn't guess. AgentsMeristem detects an anomaly, **traces it through the DataHub lineage graph** to the real upstream root cause, and **writes the finding back** so the next person — or the next agent — inherits it. Root-cause localization in the engine is deterministic: lineage traversal plus data probes (freshness lag between stages, data-quality checks). A **fine-tuned 7B model that runs locally** handles the cases where the raw signals mislead and DataHub context is needed; it is evaluated in [`bench/`](bench/) and trained in [`training/`](training/), and is not yet called by the engine.
 
 It ships in two forms:
 
@@ -62,6 +72,21 @@ Working end-to-end on real data. Two scenarios run against a live DataHub:
 - **Freshness** ([`examples/freshness_demo.py`](examples/freshness_demo.py)) — a stale mart is localized to the staging stage that lags its source, then an incident is written back.
 - **Data quality** ([`examples/quality_demo.py`](examples/quality_demo.py)) — a bad mart is localized to the origin defect, selectively (a billing symptom → the billing defect, not an unrelated one).
 - **Any agent, via MCP** ([`examples/mcp_client_check.py`](examples/mcp_client_check.py)) — the same tools driven over the MCP protocol.
+
+### Tests
+
+```bash
+pip install httpx pytest
+pytest tests -q
+```
+
+The tests replace DataHub with an in-memory fake and use temporary SQLite tables, so they need no running services.
+
+## Limitations
+
+- Freshness and data-quality root cause are diagnosed end to end. Impact analysis and provenance return lineage results only. PII spread and cost attribution are not implemented yet.
+- The benchmark is synthetic. The fine-tuned 7B scores 100% on held-out patterns, but the glossary text in those scenarios often names the culprit, so this shows that context helps, not that the model reasons through hard cases. See [`bench/leaderboard_holdout.md`](bench/leaderboard_holdout.md).
+- Only SQLite is supported as a warehouse probe. Snowflake and BigQuery probes are not written yet.
 
 ## License
 
